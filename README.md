@@ -172,6 +172,7 @@ Chaves principais usadas:
 
 ```text
 pokemonLivingDexCaptured
+pokemonLivingDexNavigation:v1
 pokemonSpeciesListCache:v3
 pokemonApiCache:v3:
 pokemonEncounterCache:v3:
@@ -180,6 +181,10 @@ pokemonEncounterCache:v3:
 ### `pokemonLivingDexCaptured`
 
 Salva os Pokemon marcados como capturados na checklist.
+
+### `pokemonLivingDexNavigation:v1`
+
+Ao reabrir o site no mesmo navegador, você volta à última aba. Boxes e Checklist lembram suas boxes separadamente. A Checklist também restaura a busca e os filtros de geração e captura; Tipos restaura o tipo e o modo Ataque ou Defesa. Essa memória não faz parte do backup de capturas.
 
 Os caches de dados externos possuem prazo de validade e limite de entradas para reduzir o uso de armazenamento do navegador.
 

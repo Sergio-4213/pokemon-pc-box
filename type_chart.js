@@ -71,6 +71,7 @@ function initTypeChart() {
         if (choice.dataset.chartType) typeChartState.selected = choice.dataset.chartType;
         if (choice.dataset.chartMode) typeChartState.mode = choice.dataset.chartMode;
         if (choice.dataset.typeMode) typeChartState.mode = choice.dataset.typeMode;
+        saveNavigation();
         updateTypeChart();
     });
     updateTypeChart();

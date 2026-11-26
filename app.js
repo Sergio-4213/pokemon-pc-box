@@ -9,6 +9,7 @@ const CACHE_TTL = { species: 30 * 24 * 60 * 60 * 1000, api: 7 * 24 * 60 * 60 * 1
 const CACHE_LIMITS = { api: 120, encounters: 80 };
 
 const STORAGE = {
+    navigation: 'pokemonLivingDexNavigation:v1',
     captured: 'pokemonLivingDexCaptured',
     speciesList: 'pokemonSpeciesListCache:v3',
     api: 'pokemonApiCache:v3:',
@@ -50,7 +51,7 @@ let renderedChecklistBoxCount = 1;
 let activeBoxIndex = 0;
 let visibleBoxStart = 0;
 let activeChecklistBoxIndex = 0;
-let visibleChecklistBoxStart = 0;
+let activePage = 'boxes';
 let currentModalPokeId = null;
 let lastModalFocus = null;
 let checklistRenderFrame = null;
@@ -82,9 +83,10 @@ async function init() {
         pokemonData = (await loadPokemonList()).map(makePokemonEntry).filter(Boolean);
         if (pokemonData.length !== TOTAL_POKEMON) throw new Error('Lista local de Pokemon invalida.');
         pokemonById = new Map(pokemonData.map(poke => [poke.id, poke]));
+        restoreNavigation();
         renderBoxes();
-        updateBoxArrowState();
         setupChecklist();
+        switchPage(activePage);
         hideLoading();
     } catch (error) {
         console.error('Erro ao carregar Pokedex:', error);
@@ -276,6 +278,7 @@ function switchTab(boxIndex) {
     activeBoxIndex = clamp(boxIndex, 0, TOTAL_BOXES - 1);
     visibleBoxStart = getVisibleTabStart(activeBoxIndex, TOTAL_BOXES);
     renderBoxes();
+    saveNavigation();
 }
 
 function shiftBoxPage(direction) {
@@ -288,6 +291,10 @@ function updateBoxArrowState() {
 }
 
 function switchPage(pageName) {
+    if (pageName !== activePage) {
+        activePage = pageName;
+        saveNavigation();
+    }
     const showChecklist = pageName === 'checklist';
     const showBoxes = pageName === 'boxes';
     const showTypes = pageName === 'types';
@@ -317,7 +324,7 @@ function setupChecklist() {
 function resetChecklistFilters() {
     checklistSelection.clear();
     activeChecklistBoxIndex = 0;
-    visibleChecklistBoxStart = 0;
+    saveNavigation();
     scheduleChecklistRender();
 }
 
@@ -351,8 +358,11 @@ function renderChecklist() {
     const boxCount = Math.max(1, Math.ceil(matches.length / PER_BOX));
     checklistMatchCount = matches.length;
     renderedChecklistBoxCount = boxCount;
-    activeChecklistBoxIndex = clamp(activeChecklistBoxIndex, 0, boxCount - 1);
-    visibleChecklistBoxStart = Math.min(visibleChecklistBoxStart, Math.max(0, boxCount - TABS_PER_PAGE));
+    if (activeChecklistBoxIndex >= boxCount) {
+        activeChecklistBoxIndex = boxCount - 1;
+        saveNavigation();
+    }
+    const visibleChecklistBoxStart = getVisibleTabStart(activeChecklistBoxIndex, boxCount);
 
     const pageItems = matches.slice(activeChecklistBoxIndex * PER_BOX, (activeChecklistBoxIndex + 1) * PER_BOX);
     checklistCurrentIds = pageItems.map(poke => poke.id);
@@ -392,7 +402,7 @@ function renderChecklist() {
 function switchChecklistBox(boxIndex) {
     const boxCount = Math.max(1, Math.ceil(getChecklistMatches().length / PER_BOX));
     activeChecklistBoxIndex = clamp(boxIndex, 0, boxCount - 1);
-    visibleChecklistBoxStart = getVisibleTabStart(activeChecklistBoxIndex, boxCount);
+    saveNavigation();
     renderChecklist();
 }
 
@@ -1313,6 +1323,35 @@ function escapeHtml(text = '') {
         '"': '&quot;',
         "'": '&#39;'
     }[char]));
+}
+
+function saveNavigation() {
+    writeStorage(STORAGE.navigation, {
+        page: activePage,
+        box: activeBoxIndex,
+        checklistBox: activeChecklistBoxIndex,
+        search: dom.checklistSearch.value,
+        generation: dom.generationFilter.value,
+        status: dom.statusFilter.value,
+        type: typeChartState.selected,
+        mode: typeChartState.mode
+    });
+}
+
+function restoreNavigation() {
+    const saved = readStorage(STORAGE.navigation);
+    if (!saved || typeof saved !== 'object') return;
+    const boxIndex = value => Number.isInteger(value) ? clamp(value, 0, TOTAL_BOXES - 1) : 0;
+    activePage = ['boxes', 'checklist', 'types'].includes(saved.page) ? saved.page : 'boxes';
+    activeBoxIndex = boxIndex(saved.box);
+    visibleBoxStart = getVisibleTabStart(activeBoxIndex, TOTAL_BOXES);
+    activeChecklistBoxIndex = boxIndex(saved.checklistBox);
+    dom.checklistSearch.value = typeof saved.search === 'string' ? saved.search : '';
+    for (const [select, value] of [[dom.generationFilter, saved.generation], [dom.statusFilter, saved.status]]) {
+        select.value = Array.from(select.options).some(option => option.value === value) ? value : 'all';
+    }
+    if (MATCHUP_TYPES.some(([id]) => id === saved.type)) typeChartState.selected = saved.type;
+    if (['attack', 'defense'].includes(saved.mode)) typeChartState.mode = saved.mode;
 }
 
 function readStorage(key) {
